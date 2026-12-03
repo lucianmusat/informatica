@@ -22,13 +22,12 @@ OLLAMA_KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "30m")
 OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "4096"))
 OLLAMA_TEMPERATURE = float(os.getenv("OLLAMA_TEMPERATURE", "0.6"))
 
-# Optional "big" backend: an Ollama on a machine that is only sometimes available
-# (the gaming desktop). When it answers and has LLM_MODEL_BIG pulled, chat goes
-# there; otherwise it falls back to OLLAMA_URL + LLM_MODEL. Empty URL = disabled.
+# Optional big chat backend for the verified amibadesign account.
+# An empty URL disables it.
 # Embeddings never move: the Weaviate vectors and RETRIEVAL_MAX_DISTANCE are tied
 # to EMBEDDER_MODEL on OLLAMA_URL.
 OLLAMA_URL_BIG = os.getenv("OLLAMA_URL_BIG", "").rstrip("/")
-OLLAMA_BIG_NAME = os.getenv("OLLAMA_BIG_NAME", "Briareos")
+OLLAMA_BIG_NAME = os.getenv("OLLAMA_BIG_NAME", "Briareix")
 OLLAMA_SMALL_NAME = os.getenv("OLLAMA_SMALL_NAME", "Kottos")
 # Qwen 3.8 27B (default tag is the Q4_K_M build): ~17GB of weights, leaving room on a 24GB 4090
 # for a 16k q8_0 KV cache. The tag must match `ollama list` exactly.

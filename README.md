@@ -76,12 +76,16 @@ to always draws on that file; later messages use the whole library as usual.
 
 ### Two backends
 
-The app can use two Ollama servers: a small always-on one and an optional,
-much faster one on a machine that isn't always running. The bigger backend is
-used only when it is up and already has its model loaded. If it disappears in
-the middle of an answer, the answer restarts on the small backend. Each answer
-shows which model and machine produced it. Embeddings always use the always-on
-server, so stored vectors stay comparable.
+Chat defaults to Kottos. The verified Google account `amibadesign@gmail.com`
+can select the larger model on Briareix in the sidebar when Ollama has loaded
+it. Use **Refresh model availability** to check again while it warms up or
+after Ollama comes back. If Briareix drops out during an answer, the answer
+restarts on Kottos. Each answer shows which model and machine produced it.
+Embeddings and summaries use Kottos.
+
+Set `OLLAMA_URL_BIG` to the optional Ollama endpoint and `LLM_MODEL_BIG` to the
+exact installed tag. In k3s the node is `briareix` and the Ollama Service is
+`ollama-briareos`.
 
 ### Access control
 

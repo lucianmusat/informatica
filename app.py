@@ -202,6 +202,8 @@ class Backend:
 
 SMALL = Backend(OLLAMA_SMALL_NAME, OLLAMA_URL, LLM_MODEL, OLLAMA_NUM_CTX, reasoning=LLM_REASONING)
 BIG = Backend(OLLAMA_BIG_NAME, OLLAMA_URL_BIG, LLM_MODEL_BIG, OLLAMA_NUM_CTX_BIG, reasoning=True)
+BIG_MODEL_EMAIL = "amibadesign@gmail.com"
+MODEL_CHOICE_KEY = "chat_model"
 
 # A cold load of the big model from disk takes over a minute; give up after this.
 BIG_WARMUP_TIMEOUT = 300
@@ -287,9 +289,19 @@ def mark_big_down() -> None:
     _probe_big.clear()
 
 
-def pick_backend() -> Backend:
-    """Big only when its model is already loaded; never wait for a cold load."""
-    return BIG if big_status() == "ready" else SMALL
+def can_use_big_model() -> bool:
+    email = (st.user.get("email") or "").strip().lower()
+    return (
+        st.user.is_logged_in
+        and st.user.get("email_verified") is True
+        and email == BIG_MODEL_EMAIL
+    )
+
+
+def pick_backend(model_choice: str) -> Backend:
+    if model_choice == "big" and can_use_big_model() and big_status() == "ready":
+        return BIG
+    return SMALL
 
 
 @st.cache_resource(show_spinner=False)
@@ -410,10 +422,10 @@ def _stream_from(backend: Backend, messages, placeholder) -> tuple[str, dict]:
         placeholder.markdown("".join(parts) + " ▌")
     return "".join(parts), metadata
 
-def stream_reply(messages) -> tuple[str, Backend, dict]:
+def stream_reply(messages, model_choice: str) -> tuple[str, Backend, dict]:
     """Stream the model's answer into the page.
 
-    Tries the big backend when it is up. If it fails at any point (the desktop
+    Tries the selected backend when available. If the big backend fails (the desktop
     was switched off or the GPU got claimed by a game mid-answer) the reply is
     restarted from scratch on the small backend, and the big one is skipped for
     OLLAMA_BIG_COOLDOWN seconds so later turns don't pay for the failure again.
@@ -421,7 +433,7 @@ def stream_reply(messages) -> tuple[str, Backend, dict]:
     placeholder = st.empty()
     placeholder.markdown(TYPING_INDICATOR, unsafe_allow_html=True)
 
-    backend = pick_backend()
+    backend = pick_backend(model_choice)
     try:
         answer, metadata = _stream_from(backend, messages, placeholder)
     except Exception:
@@ -481,7 +493,7 @@ def render_attachments(files: list[str]) -> None:
         st.caption(" · ".join(f"📎 {name}" for name in files))
 
 
-def answer(question: str, mode: str, uploads=()) -> None:
+def answer(question: str, mode: str, uploads=(), *, model_choice: str = "small") -> None:
     started = time.monotonic()  # the caption shows the whole wait, retrieval included
     chat = current_chat()
     messages = chat.messages
@@ -507,7 +519,7 @@ def answer(question: str, mode: str, uploads=()) -> None:
                          chat.chat_id, chat.window_start, len(messages))
             payload = conversation.window_payload(chat, asked)
 
-            reply, backend, metadata = stream_reply(payload)
+            reply, backend, metadata = stream_reply(payload, model_choice)
             elapsed = time.monotonic() - started
             caption = f"{backend_label(backend)} · {format_duration(elapsed)}"
             st.caption(caption)
@@ -555,7 +567,27 @@ def replay_history() -> None:
 # Sidebar
 # --------------------------------------------------------------------------
 
-def render_sidebar(client) -> str:
+def render_model_choice() -> str:
+    if not can_use_big_model():
+        st.caption(f"Model · `{SMALL.model}` on {SMALL.name}")
+        return "small"
+
+    status = big_status()
+    options = ["small", "big"] if status == "ready" else ["small"]
+    if status != "ready" and st.session_state.get(MODEL_CHOICE_KEY) == "big":
+        st.session_state[MODEL_CHOICE_KEY] = "small"
+    labels = {"small": backend_label(SMALL), "big": backend_label(BIG)}
+    choice = st.selectbox("Chat model", options, format_func=labels.__getitem__, key=MODEL_CHOICE_KEY)
+    if status == "warming":
+        st.caption(f"{BIG.name} is warming up.")
+    elif status != "ready":
+        st.caption(f"{BIG.name} is unavailable.")
+    if status in ("warming", "down"):
+        st.button("Refresh model availability", on_click=_probe_big.clear)
+    return choice
+
+
+def render_sidebar(client):
     with st.sidebar:
         st.subheader("Documents")
 
@@ -596,9 +628,7 @@ def render_sidebar(client) -> str:
         # the list already includes it. See chat_page.
         recent = st.empty()
 
-        current = pick_backend()
-        note = f" ({OLLAMA_BIG_NAME} warming up)" if big_status() == "warming" else ""
-        st.caption(f"Model · `{current.model}` on {current.name}{note}")
+        model_choice = render_model_choice()
         # Vector search fails *silently* on a Weaviate server older than the
         # client expects (near_vector returns nothing at all, no error), so make
         # the server version visible rather than debuggable only from logs.
@@ -607,7 +637,7 @@ def render_sidebar(client) -> str:
         except Exception:
             st.caption("Weaviate · `unreachable`")
 
-    return mode, recent, library
+    return mode, recent, library, model_choice
 
 
 def _documents(client) -> list[str]:
@@ -771,6 +801,7 @@ def gate() -> Access:
         # A different account in the same browser session: start clean.
         st.session_state.pop("chat", None)
         st.session_state.pop("registered_for", None)
+        st.session_state.pop(MODEL_CHOICE_KEY, None)
     st.session_state.user_email = email
 
     first_check = st.session_state.get("registered_for") != email
@@ -889,7 +920,7 @@ def chat_page() -> None:
         )
         return
 
-    mode, recent, library = render_sidebar(client)
+    mode, recent, library, model_choice = render_sidebar(client)
 
     # st.chat_input pins itself to the bottom wherever it is called, so reading
     # it first lets this run know a question is incoming and skip the greeting.
@@ -918,7 +949,7 @@ def chat_page() -> None:
     replay_history()
 
     if question:
-        answer(question, mode, uploads)
+        answer(question, mode, uploads, model_choice=model_choice)
     elif uploads:
         # Files without a message only go into the library.
         added = index_files(uploads)
