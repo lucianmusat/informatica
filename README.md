@@ -74,18 +74,19 @@ file name and its owner, so a document can be deleted or replaced as a unit
 and every user only sees their own library. The message a file was attached
 to always draws on that file; later messages use the whole library as usual.
 
-### Two backends
+### Model backends
 
-Chat defaults to Kottos. The verified Google account `amibadesign@gmail.com`
-can select the larger model on Briareix in the sidebar when Ollama has loaded
-it. Use **Refresh model availability** to check again while it warms up or
-after Ollama comes back. If Briareix drops out during an answer, the answer
-restarts on Kottos. Each answer shows which model and machine produced it.
-Embeddings and summaries use Kottos.
+Chat and embeddings can use separate Ollama endpoints. Set `OLLAMA_URL_CHAT`,
+`LLM_MODEL` and `OLLAMA_NUM_CTX` for the default chat backend; `OLLAMA_URL`
+remains the embedding endpoint. This deployment uses Kottos for default chat and
+embeddings. Each answer shows which model and machine produced it.
 
-Set `OLLAMA_URL_BIG` to the optional Ollama endpoint and `LLM_MODEL_BIG` to the
-exact installed tag. In k3s the node is `briareix` and the Ollama Service is
-`ollama-briareos`.
+An optional larger backend can be enabled with `OLLAMA_URL_BIG` and
+`LLM_MODEL_BIG`. The verified Google account `amibadesign@gmail.com` can select
+it in the sidebar when Ollama has loaded it, and it is selected by default.
+Use **Refresh model availability**
+to check again while it warms up or after Ollama comes back. In k3s the node is
+`briareix` and the Ollama Service is `ollama-briareos`.
 
 ### Access control
 

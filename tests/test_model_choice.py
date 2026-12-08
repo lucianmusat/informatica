@@ -43,9 +43,9 @@ if app.gate().allowed:
     status.return_value = "ready"
     page.run()
     assert page.selectbox[0].options == [app.backend_label(app.SMALL), app.backend_label(app.BIG)]
-    assert page.selectbox[0].value == "small"
-    page.selectbox[0].select("big").run()
     assert page.selectbox[0].value == "big"
+    page.selectbox[0].select("small").run()
+    assert page.selectbox[0].value == "small"
 
     status.return_value = "down"
     page.run()

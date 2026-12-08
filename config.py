@@ -18,6 +18,9 @@ LLM_REASONING = {"true": True, "false": False}.get(_LLM_REASONING)
 EMBEDDER_MODEL = os.getenv("EMBEDDER_MODEL", "nomic-embed-text")
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://ollama.default.svc.cluster.local:11434")
+# Chat and embeddings can run on different Ollama instances. Keep OLLAMA_URL as
+# the embedding endpoint for compatibility, and let chat select its own backend.
+OLLAMA_URL_CHAT = os.getenv("OLLAMA_URL_CHAT", OLLAMA_URL).rstrip("/")
 OLLAMA_KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "30m")
 OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "4096"))
 OLLAMA_TEMPERATURE = float(os.getenv("OLLAMA_TEMPERATURE", "0.6"))

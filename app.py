@@ -44,6 +44,7 @@ from config import (
     OLLAMA_SMALL_NAME,
     OLLAMA_TEMPERATURE,
     OLLAMA_URL,
+    OLLAMA_URL_CHAT,
     OLLAMA_URL_BIG,
     RETRIEVAL_K,
     REOPEN_KEEP_EXCHANGES,
@@ -200,7 +201,7 @@ class Backend:
     reasoning: bool | None = None
 
 
-SMALL = Backend(OLLAMA_SMALL_NAME, OLLAMA_URL, LLM_MODEL, OLLAMA_NUM_CTX, reasoning=LLM_REASONING)
+SMALL = Backend(OLLAMA_SMALL_NAME, OLLAMA_URL_CHAT, LLM_MODEL, OLLAMA_NUM_CTX, reasoning=LLM_REASONING)
 BIG = Backend(OLLAMA_BIG_NAME, OLLAMA_URL_BIG, LLM_MODEL_BIG, OLLAMA_NUM_CTX_BIG, reasoning=True)
 BIG_MODEL_EMAIL = "amibadesign@gmail.com"
 MODEL_CHOICE_KEY = "chat_model"
@@ -574,6 +575,9 @@ def render_model_choice() -> str:
 
     status = big_status()
     options = ["small", "big"] if status == "ready" else ["small"]
+    if status == "ready" and not st.session_state.get("big_was_ready", False):
+        st.session_state[MODEL_CHOICE_KEY] = "big"
+    st.session_state["big_was_ready"] = status == "ready"
     if status != "ready" and st.session_state.get(MODEL_CHOICE_KEY) == "big":
         st.session_state[MODEL_CHOICE_KEY] = "small"
     labels = {"small": backend_label(SMALL), "big": backend_label(BIG)}
@@ -802,6 +806,7 @@ def gate() -> Access:
         st.session_state.pop("chat", None)
         st.session_state.pop("registered_for", None)
         st.session_state.pop(MODEL_CHOICE_KEY, None)
+        st.session_state.pop("big_was_ready", None)
     st.session_state.user_email = email
 
     first_check = st.session_state.get("registered_for") != email
